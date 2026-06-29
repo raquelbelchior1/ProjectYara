@@ -143,7 +143,7 @@ A arquitetura **DC Bus** resolve ambos. A bateria LiFePO4 é o **único elemento
 
 A escolha de **LiFePO4** foi deliberada: 2.000 a 3.000 ciclos de carga — equivalente a 6-8 anos com ciclo diário —, temperatura operacional de -20°C a +60°C, e **zero risco de combustão térmica**. Essencial em ambiente rural onde não há equipe treinada para incêndio.
 
-O consumo médio do sistema é **50W**. Com a bateria de 100Ah em 48V, a autonomia sem solar é de **4,8 dias**. Três monitores **INA226** rastreiam corrente e tensão em cada ponto — solar, rede e barramento — calculando em tempo real o **SOH da bateria** (State of Health) e prevendo a substituição antes da falha."
+O consumo de pico do sistema completo — bomba ligada e modem transmitindo ao mesmo tempo — é de **~50W**. Em operação real, a bomba não roda 100% do tempo, e o consumo médio fica em torno de **~40W**. Com a bateria de 100Ah em 48V, isso dá uma autonomia sem solar de **~5 dias**. Três monitores **INA226** rastreiam corrente e tensão em cada ponto — solar, rede e barramento — calculando em tempo real o **SOH da bateria** (State of Health) e prevendo a substituição antes da falha."
 
 ---
 
@@ -255,6 +255,12 @@ Obrigada. Estou pronta para perguntas."
 
 ### "Qual o plano se a Wara quiser expandir para mais fazendas?"
 > "O modelo é horizontal: cada nova unidade se conecta diretamente ao broker MQTT na nuvem com seu próprio modem e eSIM. Não há infraestrutura local a escalar — sem gateway de fazenda, sem servidor local. O painel de frota já suporta N unidades. O custo adicional por unidade cai com escala de 500+ — de R$ 3.998 para ~R$ 2.800."
+
+### "O laudo menciona ferro, manganês, nitrato, dureza, sulfatos — vocês não medem nada disso. Como garantem segurança?"
+> "O laudo descreve a água *bruta* — antes do tratamento. Ferro, manganês, dureza, sulfatos são removidos pelo processo de tratamento físico-químico que a Yara já executa: filtração, sedimentação e abatimento de dureza. O que o Yara Box monitora são *parâmetros de processo* — que provam que o tratamento está funcionando. Turbidez baixa é a evidência de que a filtração removeu partículas — incluindo ferro e manganês. ORP alto é a evidência de que a desinfecção inativou E. coli. ΔP OK significa que o filtro não está saturado. Medir ferro na saída seria redundante: se a turbidez está baixa e o ΔP está OK, o filtro está funcionando e o ferro foi removido. O sensoriamento correto não é medir tudo — é medir o que *prova* que o processo funcionou."
+
+### "Você adotou ou refutou a premissa central — negócio de distribuição, não de hardware?"
+> "Adotei, com dois argumentos técnicos. Primeiro: hardware idêntico em todas as fazendas — os limiares de alarme mudam por software, via nuvem, a partir do laudo de cada fazenda. Nenhuma customização de PCB, nenhum sensor adicional por cliente. Segundo: plug and play real — a Yara Box chega na fazenda, o técnico faz a conexão hidráulica, e o dispositivo baixa automaticamente a configuração da sua fazenda via nuvem, pelo certificado digital gravado em fábrica. Zero configuração eletrônica em campo. A operação enxuta que o desafio pede só é possível porque toda a inteligência está na nuvem e o hardware é o mesmo em qualquer fazenda."
 
 ---
 

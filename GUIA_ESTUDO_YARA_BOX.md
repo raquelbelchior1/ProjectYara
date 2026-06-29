@@ -816,7 +816,7 @@ Este artigo revisou **20 sistemas IoT de monitoramento de qualidade de água** p
 ---
 
 ### P6: O sistema funciona 100% offline? Por quanto tempo?
-**Resposta:** Sim, indefinidamente. A lógica de segurança (leitura de sensores + controle da válvula via STM32) funciona localmente sem necessidade de conectividade. A bateria LiFePO4 garante **5–7 dias** sem recarga nenhuma. Com painel solar em condições razoáveis, a autonomia é indefinida. Os dados são armazenados em flash com timestamp. Quando a conexão retorna, toda a fila sincroniza em ordem cronológica.
+**Resposta:** Sim, indefinidamente. A lógica de segurança (leitura de sensores + controle da válvula via STM32) funciona localmente sem necessidade de conectividade. A bateria LiFePO4 garante **~5 dias** sem recarga nenhuma (48V × 100Ah = 4.800 Wh; consumo médio real ~40W; 4.800/40 ÷ 24 ≈ 5 dias). Com painel solar em condições razoáveis, a autonomia é indefinida. Os dados são armazenados em flash com timestamp. Quando a conexão retorna, toda a fila sincroniza em ordem cronológica.
 
 ---
 
@@ -887,6 +887,66 @@ Essa diferenciação é crítica para despachar o técnico certo com o equipamen
 
 ### P18: Como o Yara Box se integra com os sistemas de gestão da fazenda?
 **Resposta:** A integração está no roadmap v1.1. O mecanismo é via **webhook HTTP ou MQTT**: quando o Yara Box gera um alerta de qualidade de água, o servidor envia automaticamente uma notificação para o ERP agritech da fazenda — junto com os alertas de ração, medicação e traceabilidade que o ERP já gerencia. Isso transforma o Yara Box de um sistema isolado em um módulo dentro do ecossistema de gestão da fazenda. O padrão de integração via webhook é universal — qualquer plataforma agritech que aceite HTTP POST pode receber os eventos do Yara Box.
+
+---
+
+### P19: O laudo tem 14 parâmetros — ferro, manganês, nitrato, dureza, sulfatos, cor, sólidos suspensos. Por que vocês não medem a maioria?
+
+**Esta é a pergunta mais perigosa que a banca pode fazer. Estude até dominar.**
+
+**A confusão que a pergunta cria:** O laudo mostra ferro de 2,1 mg/L, sulfato de 340 mg/L, nitrato de 14 mg/L... O Yara Box só mede 5 parâmetros. Parece uma lacuna enorme. Não é.
+
+**O raciocínio correto:** O laudo descreve a água **bruta** — antes do tratamento. O processo físico-químico da Yara remove esses contaminantes. O Yara Box monitora se esse *processo* está funcionando:
+
+| Contaminante no laudo | Removido por | Prova que foi removido |
+|----------------------|-------------|------------------------|
+| Ferro, Manganês | Oxidação + filtração | Turbidez baixa + ΔP OK |
+| Sólidos suspensos | Filtração + sedimentação | Turbidez baixa |
+| Dureza (CaCO3) | Abatimento de dureza | TDS/condutividade dentro da faixa |
+| Sulfatos, Cloretos | Processo específico | TDS monitorado (F6: limiar ajustado) |
+| Coliformes, E. coli | Desinfecção (cloro/UV) | ORP > 300 mV |
+
+**O princípio:** O Yara Box mede *parâmetros de processo*, não contaminantes individuais na saída. Turbidez baixa + ΔP OK = filtro funcionando = ferro removido. Medir ferro na saída seria redundante.
+
+**E o nitrato?** É o único parâmetro sem proxy direto. Nitrato não é removido por filtração simples. Resposta honesta: *"Para fazendas com nitrato alto, recomendamos amostragem laboratorial mensal para validar o processo — é o único contaminante que o sensoriamento em tempo real não cobre."*
+
+**Resposta curta para a defesa:**
+> *"O laudo descreve água bruta. O processo de tratamento da Yara remove ferro, manganês e sólidos por filtração. O Yara Box prova que isso aconteceu: turbidez baixa = filtração OK, ORP alto = desinfecção OK, ΔP baixo = filtro não saturou. Medir ferro na saída seria redundante. O único ponto cego é nitrato — para esse caso, recomendamos amostragem laboratorial mensal."*
+
+---
+
+### P20: O que significa "plug and play" na prática?
+
+**Resposta:** Uma nova Yara Box chega embalada na fazenda. O técnico faz apenas a conexão hidráulica e elétrica. Zero configuração eletrônica em campo. O que acontece automaticamente:
+
+1. ESP32 inicializa → BG95-GL busca sinal (LTE-M → NB-IoT → 2G)
+2. Autentica no broker MQTT com o **certificado digital gravado em fábrica** (identidade única do dispositivo)
+3. Servidor reconhece o serial e envia: limiares do laudo da fazenda, configurações, versão de firmware
+4. Se firmware desatualizado → OTA inicia automaticamente na partição B
+5. Sistema opera com configuração correta
+
+Se uma unidade precisa ir para outra fazenda: operador atualiza "fazenda destino" no painel web → próximo heartbeat baixa nova configuração. Sem visita ao campo.
+
+**Por que não é hardware customizado:** O PCB é idêntico para F1 e F6. O que muda é um JSON com limiares. Não há solda diferente, não há chip diferente por cliente.
+
+---
+
+### P21: Você adotou ou refutou a premissa central do desafio?
+
+**O desafio pede explicitamente** que você adote ou refute: *"Este não é um negócio de hardware, e sim de distribuição. O produto é único, escalável e plug and play. Não se projeta solução sob medida para cada local."*
+
+**Você adotou. Diga isso claramente se perguntarem, com dois argumentos:**
+
+**Argumento 1 — Hardware único, variabilidade por software:**
+Mesmo PCB, mesmos 7 sensores, mesmo firmware em todas as 120 unidades. A diferença entre F1 (poço artesiano) e F6 (salobra) está em uma tabela de configuração JSON — não em eletrônica diferente. Isso é o que torna o produto escalável.
+
+**Argumento 2 — Operação enxuta porque a inteligência é centralizada:**
+OTA, diagnóstico, calibração remota, manutenção preditiva — tudo sem equipe em campo. Um técnico central gerencia 120 dispositivos remotos. Com hardware customizado por fazenda, você teria 6 SKUs de BOM, 6 processos de QA, 6 firmwares — inviável em escala.
+
+**O que seria recusar a premissa:** Propor um PCB diferente para F6 com sensor de cloretos adicional. Isso quebraria a escalabilidade — duas linhas de produto, dobro de custo de desenvolvimento.
+
+**Resposta para a defesa:**
+> *"Adotei, com dois argumentos técnicos: hardware idêntico em todas as fazendas com variabilidade por software, e plug and play real — a unidade se autoconfigura via nuvem. A operação enxuta do desafio só é possível porque toda a inteligência é centralizada e o hardware é commodity."*
 
 ---
 
@@ -1263,6 +1323,12 @@ Você está pronta quando conseguir responder SEM OLHAR:
 - [ ] Explicar a versão 1.1: calibração remota + integração ERP (Q3/2026)
 - [ ] Explicar a versão 1.2: IA de anomalias + rastreabilidade Portaria 888 (Q4/2026)
 - [ ] Dizer o plano do piloto: 2 fazendas, 20 unidades, 90 dias, métricas de sucesso
+
+**Perguntas difíceis (as mais prováveis da banca):**
+- [ ] Responder por que não mede ferro, manganês, nitrato — e citar a tabela de "parâmetro de processo vs. contaminante individual"
+- [ ] Dizer claramente: "adotei a premissa" + dois argumentos (hardware único + plug and play centralizado)
+- [ ] Explicar plug and play na prática: certificado em fábrica → download automático de configuração da fazenda
+- [ ] Citar a autonomia corretamente: pico ~50W, média ~40W, **~5 dias** sem solar (não 4.8, não 7)
 
 ---
 
